@@ -9,14 +9,35 @@
   if (!status || !ar || !en || !['terms','privacy'].includes(kind)) return;
   const api = 'https://qoaaolcnooixigtaoans.supabase.co/rest/v1/trend_free_legal_documents';
   const key = "sb_publishable_AwcmXmJbljgGIpXLKLjoeA_2mTPn_3_";
-  function draw(text) {
+  const supportEmail = 'trendalmudun@gmail.com';
+  // Treat editable copy as text. Only these fixed first-party destinations are links.
+  function draw(text, english) {
     if (typeof text !== 'string' || !text.trim()) throw new Error('Missing document');
     const fragment = document.createDocumentFragment();
-    text.trim().split(/\n+/).forEach((line, index) => {
-      const el = document.createElement(index === 0 ? 'h1' : 'p');
-      el.textContent = line;
+    const privacy = kind === 'privacy';
+    let linked = false;
+    for (const [index, line] of text.trim().split(/\r?\n+/).entries()) {
+      const heading = privacy && /^[0-9٠-٩]+\.\s/.test(line) && line.length < 85;
+      const el = document.createElement(index === 0 ? 'h1' : heading ? 'h2' : 'p');
+      const chunks = line.split(supportEmail);
+      el.append(chunks[0]);
+      for (const chunk of chunks.slice(1)) {
+        const mail = document.createElement('a');
+        mail.href = 'mailto:' + supportEmail;
+        mail.dir = 'ltr';
+        mail.textContent = supportEmail;
+        el.append(mail, chunk);
+      }
       fragment.append(el);
-    });
+      if (privacy && !linked && /^(?:من خارج التطبيق|Outside the app)/.test(line)) {
+        const button = document.createElement('a');
+        button.className = 'delete-link';
+        button.href = english ? 'delete-account.html#english' : 'delete-account.html';
+        button.textContent = english ? 'Request account deletion' : 'طلب حذف الحساب';
+        fragment.append(button);
+        linked = true;
+      }
+    }
     return fragment;
   }
   async function load() {
@@ -32,13 +53,16 @@
       const rows = await response.json();
       if (!Array.isArray(rows) || rows.length !== 1 || !Number.isSafeInteger(rows[0].revision) || rows[0].revision < 1) throw new Error('Invalid document revision');
       const row = rows[0];
-      const arabic = draw(row[kind+'_ar']);
-      const english = draw(row[kind+'_en']);
+      const arabic = draw(row[kind+'_ar'], false);
+      const english = draw(row[kind+'_en'], true);
       ar.replaceChildren(arabic);
       en.replaceChildren(english);
-      status.textContent = 'المراجعة المنشورة: '+row.revision+' | Published revision: '+row.revision;
+      if (kind === 'privacy') status.hidden = true;
+      else status.textContent = 'المراجعة المنشورة: '+row.revision+' | Published revision: '+row.revision;
     } catch (_) {
-      status.textContent = 'تعذر جلب أحدث نسخة. المعروض نسخة محفوظة بتاريخ ٢٨ ديسمبر ٢٠٢٦. / Could not load the latest version; showing the saved 28 December 2026 copy.';
+      status.textContent = kind === 'privacy'
+        ? 'تعذر تحديث الصفحة. نعرض النسخة المحفوظة بتاريخ ٢٩ ديسمبر ٢٠٢٦. / Showing the saved 29 December 2026 copy.'
+        : 'تعذر تحديث الصفحة. نعرض النسخة المحفوظة بتاريخ ٢٨ ديسمبر ٢٠٢٦. / Showing the saved 28 December 2026 copy.';
     } finally {clearTimeout(timeout);}
   }
   load();
